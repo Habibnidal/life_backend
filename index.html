@@ -1,0 +1,1137 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Veloria — Your Emotional AI Companion</title>
+  <link href="https://fonts.googleapis.com/css2?family=Sora:wght@300;400;500;600;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg-deep: #060611;
+      --bg-panel: rgba(14,14,35,0.88);
+      --bg-card: rgba(20,20,50,0.7);
+      --accent: #7c6dfa;
+      --accent2: #fa6db5;
+      --glow: rgba(124,109,250,0.35);
+      --text: #eef0ff;
+      --text-dim: #8890bb;
+      --border: rgba(124,109,250,0.2);
+    }
+    *, *::before, *::after { margin:0; padding:0; box-sizing:border-box; }
+    html { scroll-behavior:smooth; }
+    body { font-family:'Sora',sans-serif; background:var(--bg-deep); min-height:100vh; color:var(--text); overflow-x:hidden; }
+
+    /* BG */
+    .bg-scene { position:fixed; inset:0; z-index:0; pointer-events:none; overflow:hidden; }
+    .bg-scene::before { content:''; position:absolute; width:700px; height:700px; background:radial-gradient(circle,rgba(124,109,250,0.18) 0%,transparent 70%); top:-200px; left:-150px; animation:driftA 18s ease-in-out infinite alternate; }
+    .bg-scene::after { content:''; position:absolute; width:500px; height:500px; background:radial-gradient(circle,rgba(250,109,181,0.14) 0%,transparent 70%); bottom:-100px; right:-100px; animation:driftB 14s ease-in-out infinite alternate; }
+    .bg-grid { position:absolute; inset:0; background-image:linear-gradient(rgba(124,109,250,0.04) 1px,transparent 1px),linear-gradient(90deg,rgba(124,109,250,0.04) 1px,transparent 1px); background-size:40px 40px; }
+    @keyframes driftA { from{transform:translate(0,0) scale(1)} to{transform:translate(80px,60px) scale(1.15)} }
+    @keyframes driftB { from{transform:translate(0,0) scale(1)} to{transform:translate(-60px,-40px) scale(1.1)} }
+
+    .app { position:relative; z-index:1; min-height:100vh; display:flex; flex-direction:column; }
+
+    /* HEADER */
+    .header { display:flex; align-items:center; justify-content:space-between; padding:18px 40px; border-bottom:1px solid var(--border); background:rgba(6,6,17,0.65); backdrop-filter:blur(20px); position:sticky; top:0; z-index:100; }
+    .logo { display:flex; align-items:center; gap:12px; }
+    .logo-icon { width:38px; height:38px; border-radius:10px; background:linear-gradient(135deg,var(--accent),var(--accent2)); display:flex; align-items:center; justify-content:center; font-size:18px; box-shadow:0 0 16px var(--glow); }
+    .logo-name { font-size:20px; font-weight:700; background:linear-gradient(90deg,var(--accent),var(--accent2)); -webkit-background-clip:text; -webkit-text-fill-color:transparent; }
+    .logo-tag { font-family:'Space Mono',monospace; font-size:10px; color:var(--text-dim); letter-spacing:2px; text-transform:uppercase; }
+    .status-pill { display:flex; align-items:center; gap:8px; padding:6px 14px; border-radius:99px; border:1px solid var(--border); background:var(--bg-card); font-size:12px; color:var(--text-dim); font-family:'Space Mono',monospace; }
+    .status-dot { width:7px; height:7px; border-radius:50%; background:#4dfa8e; box-shadow:0 0 8px #4dfa8e; animation:pulseDot 2s ease-in-out infinite; }
+    @keyframes pulseDot { 0%,100%{opacity:1} 50%{opacity:.4} }
+
+    /* TABS */
+    .tab-nav { display:flex; gap:4px; padding:20px 40px 0; max-width:1280px; margin:0 auto; width:100%; }
+    .tab-btn { padding:10px 24px; border-radius:12px 12px 0 0; border:1px solid var(--border); border-bottom:none; background:rgba(10,10,30,0.5); color:var(--text-dim); font-family:'Sora',sans-serif; font-size:13px; font-weight:600; cursor:pointer; transition:all .25s; display:flex; align-items:center; gap:8px; }
+    .tab-btn:hover { background:rgba(124,109,250,0.08); color:var(--text); }
+    .tab-btn.active { background:var(--bg-panel); color:var(--text); border-color:var(--border); border-bottom:1px solid var(--bg-deep); box-shadow:0 -4px 20px rgba(124,109,250,0.1); }
+    .tab-dot { width:6px; height:6px; border-radius:50%; background:var(--text-dim); transition:all .25s; }
+    .tab-btn.active .tab-dot { background:var(--accent); box-shadow:0 0 8px var(--accent); }
+
+    /* MAIN GRID */
+    .main { flex:1; display:grid; grid-template-columns:1fr 420px; max-width:1280px; margin:0 auto; width:100%; padding:0 40px 40px; gap:28px; align-items:start; }
+    .tab-page { display:none; }
+    .tab-page.active { display:contents; }
+
+    /* SHARED PANEL */
+    .panel { background:var(--bg-panel); backdrop-filter:blur(24px); border:1px solid var(--border); border-radius:0 16px 16px 16px; padding:36px 40px; position:relative; overflow:hidden; }
+    .panel::before { content:''; position:absolute; top:0; left:0; right:0; height:1px; background:linear-gradient(90deg,transparent,var(--accent),var(--accent2),transparent); }
+    .panel-title { font-size:13px; font-family:'Space Mono',monospace; letter-spacing:3px; text-transform:uppercase; color:var(--accent); margin-bottom:6px; }
+    .panel-heading { font-size:24px; font-weight:700; line-height:1.3; margin-bottom:26px; }
+    .panel-heading span { background:linear-gradient(90deg,var(--accent),var(--accent2)); -webkit-background-clip:text; -webkit-text-fill-color:transparent; }
+    .section-label { font-size:11px; font-family:'Space Mono',monospace; letter-spacing:2px; text-transform:uppercase; color:var(--text-dim); margin-bottom:10px; display:block; }
+    textarea { width:100%; min-height:120px; background:rgba(10,10,30,0.6); border:1px solid var(--border); border-radius:14px; padding:16px 18px; font-family:'Sora',sans-serif; font-size:15px; color:var(--text); resize:vertical; transition:border-color .3s,box-shadow .3s; line-height:1.65; margin-bottom:24px; }
+    textarea::placeholder { color:rgba(136,144,187,.45); }
+    textarea:focus { outline:none; border-color:var(--accent); box-shadow:0 0 0 3px rgba(124,109,250,.12); }
+    .input-wrap { position:relative; }
+    .char-counter { position:absolute; bottom:22px; right:14px; font-size:11px; color:var(--text-dim); font-family:'Space Mono',monospace; }
+    .category-grid { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:22px; }
+    .cat-btn { cursor:pointer; }
+    .cat-btn input { display:none; }
+    .cat-inner { display:flex; align-items:center; gap:10px; padding:11px 14px; border-radius:11px; border:1px solid var(--border); background:rgba(10,10,30,.5); transition:all .25s; font-size:13px; color:var(--text-dim); font-weight:500; cursor:pointer; }
+    .cat-icon { font-size:15px; flex-shrink:0; }
+    .cat-btn input:checked + .cat-inner { background:rgba(124,109,250,.15); border-color:var(--accent); color:var(--text); box-shadow:0 0 14px rgba(124,109,250,.12); }
+    .cat-inner:hover { background:rgba(124,109,250,.08); border-color:rgba(124,109,250,.4); transform:translateY(-1px); }
+    .lang-toggle { display:flex; gap:6px; margin-bottom:26px; background:rgba(10,10,30,.5); border:1px solid var(--border); border-radius:12px; padding:4px; }
+    .lang-btn { flex:1; cursor:pointer; }
+    .lang-btn input { display:none; }
+    .lang-inner { display:flex; align-items:center; justify-content:center; gap:8px; padding:10px; border-radius:9px; font-size:13px; font-weight:600; color:var(--text-dim); cursor:pointer; transition:all .25s; user-select:none; }
+    .lang-btn input:checked + .lang-inner { background:linear-gradient(135deg,var(--accent),#5d4fe8); color:white; box-shadow:0 4px 14px rgba(124,109,250,.3); }
+    .submit-btn { width:100%; padding:15px 24px; border-radius:13px; border:none; background:linear-gradient(135deg,var(--accent),var(--accent2)); color:white; font-family:'Sora',sans-serif; font-size:15px; font-weight:700; cursor:pointer; position:relative; overflow:hidden; transition:transform .2s,box-shadow .3s; box-shadow:0 6px 28px rgba(124,109,250,.35); }
+    .submit-btn:hover { transform:translateY(-2px); box-shadow:0 10px 40px rgba(124,109,250,.5); }
+    .submit-btn:active { transform:translateY(0); }
+    .submit-btn.loading .btn-text { display:none; }
+    .submit-btn.loading .btn-loader { display:flex; }
+    .btn-loader { display:none; align-items:center; justify-content:center; gap:6px; }
+    .btn-loader span { width:6px; height:6px; border-radius:50%; background:white; animation:btnBounce .9s ease-in-out infinite; }
+    .btn-loader span:nth-child(2){animation-delay:.15s} .btn-loader span:nth-child(3){animation-delay:.3s}
+    @keyframes btnBounce { 0%,60%,100%{transform:translateY(0);opacity:1} 30%{transform:translateY(-6px);opacity:.6} }
+    .routine-output { display:none; margin-top:20px; }
+    .routine-output.show { display:block; }
+    .routine-head { padding:14px 16px; background:rgba(124,109,250,.1); border:1px solid var(--border); border-radius:12px; margin-bottom:12px; }
+    .routine-title { font-size:18px; font-weight:700; margin-bottom:6px; }
+    .routine-summary { font-size:13px; color:var(--text-dim); line-height:1.6; }
+    .routine-grid { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+    .routine-card { background:rgba(10,10,30,.55); border:1px solid var(--border); border-radius:12px; padding:12px; }
+    .routine-time { font-family:'Space Mono',monospace; font-size:11px; letter-spacing:1px; color:var(--accent); margin-bottom:4px; }
+    .routine-slot { font-size:13px; font-weight:700; margin-bottom:6px; }
+    .routine-task { font-size:13px; color:var(--text); line-height:1.5; margin-bottom:5px; }
+    .routine-notes { font-size:11px; color:var(--text-dim); line-height:1.5; }
+    .routine-correction { margin-top:6px; padding:6px 8px; border-radius:8px; background:rgba(250,109,181,.12); border:1px solid rgba(250,109,181,.35); font-size:11px; color:#ffd2ea; line-height:1.5; }
+    .field-grid { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:18px; }
+    .field-input, .field-select { width:100%; background:rgba(10,10,30,0.6); border:1px solid var(--border); border-radius:12px; padding:12px 14px; color:var(--text); font-family:'Sora',sans-serif; font-size:14px; }
+    .field-input:focus, .field-select:focus { outline:none; border-color:var(--accent); box-shadow:0 0 0 3px rgba(124,109,250,.12); }
+    .weight-output { display:none; margin-top:20px; }
+    .weight-output.show { display:block; }
+
+    /* ── CHAT PANEL ── */
+    .chat-panel { background:var(--bg-panel); backdrop-filter:blur(24px); border:1px solid var(--border); border-radius:0 16px 16px 16px; display:flex; flex-direction:column; height:calc(100vh - 200px); min-height:500px; position:relative; overflow:hidden; }
+    .chat-panel::before { content:''; position:absolute; top:0; left:0; right:0; height:1px; background:linear-gradient(90deg,transparent,var(--accent),var(--accent2),transparent); z-index:1; }
+    .chat-topbar { display:flex; align-items:center; justify-content:space-between; padding:16px 20px; border-bottom:1px solid var(--border); flex-shrink:0; }
+    .chat-topbar-left { display:flex; align-items:center; gap:12px; }
+    .chat-avatar { width:36px; height:36px; border-radius:10px; background:linear-gradient(135deg,var(--accent),var(--accent2)); display:flex; align-items:center; justify-content:center; font-size:17px; box-shadow:0 0 12px var(--glow); flex-shrink:0; }
+    .chat-name { font-weight:700; font-size:15px; }
+    .chat-subtitle { font-size:11px; color:var(--text-dim); font-family:'Space Mono',monospace; letter-spacing:1px; }
+    .chat-clear-btn { background:none; border:1px solid var(--border); color:var(--text-dim); font-size:11px; font-family:'Space Mono',monospace; padding:5px 12px; border-radius:8px; cursor:pointer; transition:all .2s; letter-spacing:1px; }
+    .chat-clear-btn:hover { border-color:var(--accent2); color:var(--accent2); }
+
+    .chat-messages { flex:1; overflow-y:auto; padding:18px 20px; display:flex; flex-direction:column; gap:14px; scrollbar-width:thin; scrollbar-color:var(--accent) transparent; }
+    .chat-messages::-webkit-scrollbar { width:4px; }
+    .chat-messages::-webkit-scrollbar-thumb { background:var(--accent); border-radius:99px; }
+
+    .msg { display:flex; gap:10px; animation:msgIn .35s cubic-bezier(.34,1.56,.64,1); }
+    @keyframes msgIn { from{opacity:0;transform:translateY(10px) scale(.97)} to{opacity:1;transform:translateY(0) scale(1)} }
+    .msg.user { flex-direction:row-reverse; }
+    .msg-avatar { width:28px; height:28px; border-radius:8px; flex-shrink:0; display:flex; align-items:center; justify-content:center; font-size:13px; margin-top:3px; }
+    .msg.bot .msg-avatar { background:linear-gradient(135deg,var(--accent),var(--accent2)); box-shadow:0 0 10px var(--glow); }
+    .msg.user .msg-avatar { background:rgba(124,109,250,.2); border:1px solid var(--border); }
+    .msg-bubble { max-width:80%; padding:11px 15px; border-radius:15px; font-size:14px; line-height:1.7; }
+    .msg.bot .msg-bubble { background:rgba(124,109,250,.1); border:1px solid rgba(124,109,250,.22); border-bottom-left-radius:4px; }
+    .msg.user .msg-bubble { background:linear-gradient(135deg,rgba(124,109,250,.22),rgba(250,109,181,.15)); border:1px solid rgba(124,109,250,.3); border-bottom-right-radius:4px; }
+    .msg-meta { font-size:10px; color:var(--text-dim); font-family:'Space Mono',monospace; margin-top:4px; display:flex; align-items:center; gap:8px; }
+    .msg.user .msg-meta { justify-content:flex-end; }
+    .msg-replay { background:none; border:none; cursor:pointer; font-size:13px; padding:0; opacity:.6; transition:opacity .2s; }
+    .msg-replay:hover { opacity:1; }
+
+    .typing-row { display:none; align-items:center; gap:10px; padding:0 20px 8px; }
+    .typing-row.show { display:flex; }
+    .typing-dots { display:flex; gap:4px; background:rgba(124,109,250,.1); border:1px solid rgba(124,109,250,.22); padding:10px 14px; border-radius:15px 15px 15px 4px; }
+    .typing-dots span { width:7px; height:7px; border-radius:50%; background:var(--accent); animation:tdot 1.2s ease-in-out infinite; }
+    .typing-dots span:nth-child(2){animation-delay:.2s} .typing-dots span:nth-child(3){animation-delay:.4s}
+    @keyframes tdot { 0%,60%,100%{transform:translateY(0);opacity:.4} 30%{transform:translateY(-5px);opacity:1} }
+
+    .chat-input-bar { padding:12px 14px; border-top:1px solid var(--border); display:flex; flex-direction:column; gap:8px; flex-shrink:0; }
+    .chat-lang-row { display:flex; gap:6px; }
+    .chat-lang-row label { cursor:pointer; }
+    .chat-lang-row input { display:none; }
+    .lang-chip { padding:4px 12px; border-radius:99px; border:1px solid var(--border); background:rgba(10,10,30,.5); font-size:11px; color:var(--text-dim); font-family:'Space Mono',monospace; cursor:pointer; transition:all .2s; display:block; }
+    .chat-lang-row input:checked + .lang-chip { background:rgba(124,109,250,.2); border-color:var(--accent); color:var(--accent); }
+    .chat-row { display:flex; gap:8px; align-items:flex-end; }
+    .chat-field { flex:1; background:rgba(10,10,30,0.6); border:1px solid var(--border); border-radius:12px; padding:11px 15px; font-family:'Sora',sans-serif; font-size:14px; color:var(--text); resize:none; transition:border-color .3s; line-height:1.5; max-height:110px; overflow-y:auto; }
+    .chat-field::placeholder { color:rgba(136,144,187,.4); }
+    .chat-field:focus { outline:none; border-color:var(--accent); }
+    .icon-btn { width:42px; height:42px; border-radius:10px; border:1px solid var(--border); background:rgba(10,10,30,.6); color:var(--text-dim); font-size:16px; cursor:pointer; display:flex; align-items:center; justify-content:center; transition:all .2s; flex-shrink:0; }
+    .icon-btn:hover { border-color:var(--accent); color:var(--accent); background:rgba(124,109,250,.1); }
+    .icon-btn.recording { background:rgba(250,109,181,.15); border-color:var(--accent2); color:var(--accent2); animation:recPulse 1s ease-in-out infinite; }
+    @keyframes recPulse { 0%,100%{box-shadow:0 0 0 0 rgba(250,109,181,.4)} 50%{box-shadow:0 0 0 6px rgba(250,109,181,0)} }
+    .send-btn { width:42px; height:42px; border-radius:10px; border:none; background:linear-gradient(135deg,var(--accent),var(--accent2)); color:white; font-size:16px; cursor:pointer; display:flex; align-items:center; justify-content:center; transition:all .2s; flex-shrink:0; box-shadow:0 4px 14px rgba(124,109,250,.3); }
+    .send-btn:hover { transform:translateY(-2px); box-shadow:0 8px 24px rgba(124,109,250,.4); }
+    .send-btn:disabled { opacity:.5; cursor:not-allowed; transform:none; }
+
+    .chat-empty { flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:12px; padding:30px; text-align:center; }
+    .chat-empty-icon { font-size:46px; opacity:.4; }
+    .chat-empty h3 { font-size:17px; font-weight:700; color:var(--text); opacity:.6; }
+    .chat-empty p { font-size:13px; line-height:1.6; color:var(--text-dim); max-width:280px; }
+    .chips { display:flex; flex-wrap:wrap; gap:7px; justify-content:center; margin-top:6px; }
+    .chip { padding:7px 14px; border-radius:99px; border:1px solid var(--border); background:rgba(124,109,250,.07); font-size:12px; color:var(--text-dim); cursor:pointer; transition:all .2s; }
+    .chip:hover { border-color:var(--accent); color:var(--accent); background:rgba(124,109,250,.15); }
+
+    /* CHARACTER PANEL */
+    .char-panel { position:sticky; top:88px; display:flex; flex-direction:column; gap:16px; }
+    .bubble { background:var(--bg-panel); backdrop-filter:blur(24px); border:1px solid var(--border); border-radius:16px; padding:16px 18px; position:relative; opacity:0; transform:translateY(10px) scale(.97); transition:all .45s cubic-bezier(.34,1.56,.64,1); pointer-events:none; }
+    .bubble::before { content:''; position:absolute; top:0; left:0; right:0; height:1px; background:linear-gradient(90deg,transparent,var(--accent),transparent); }
+    .bubble::after { content:''; position:absolute; bottom:-9px; left:50%; transform:translateX(-50%); width:0; height:0; border-left:9px solid transparent; border-right:9px solid transparent; border-top:9px solid rgba(124,109,250,.2); }
+    .bubble.show { opacity:1; transform:translateY(0) scale(1); pointer-events:auto; }
+    .bubble-header { display:flex; align-items:center; justify-content:space-between; margin-bottom:9px; }
+    .bubble-who { font-size:10px; font-family:'Space Mono',monospace; letter-spacing:2px; text-transform:uppercase; color:var(--accent); }
+    .bubble-copy { background:none; border:1px solid var(--border); border-radius:6px; padding:3px 8px; color:var(--text-dim); font-size:10px; cursor:pointer; font-family:'Space Mono',monospace; transition:all .2s; }
+    .bubble-copy:hover { border-color:var(--accent); color:var(--accent); }
+    #speechText { font-size:13px; line-height:1.75; color:var(--text); max-height:160px; overflow-y:auto; scrollbar-width:thin; scrollbar-color:var(--accent) transparent; }
+
+    .robot-frame { background:var(--bg-panel); backdrop-filter:blur(24px); border:1px solid var(--border); border-radius:20px; padding:22px 16px 18px; position:relative; overflow:hidden; text-align:center; opacity:0; visibility:hidden; transform:scale(.96); pointer-events:none; transition:opacity .22s ease, transform .22s ease, visibility .22s ease; }
+    .robot-frame.active { opacity:1; visibility:visible; transform:scale(1); pointer-events:auto; }
+    .robot-frame::before { content:''; position:absolute; top:0; left:0; right:0; height:1px; background:linear-gradient(90deg,transparent,var(--accent),var(--accent2),transparent); }
+    .orbit-ring { position:absolute; border-radius:50%; border:1px solid rgba(124,109,250,.13); animation:spinOrbit linear infinite; pointer-events:none; }
+    .orbit-ring::after { content:''; position:absolute; width:5px; height:5px; border-radius:50%; background:var(--accent); box-shadow:0 0 8px var(--accent); top:-2.5px; left:50%; transform:translateX(-50%); }
+    .ring1 { width:300px; height:300px; top:50%; left:50%; transform:translate(-50%,-50%); animation-duration:10s; }
+    .ring2 { width:245px; height:245px; top:50%; left:50%; transform:translate(-50%,-50%); animation-duration:7s; animation-direction:reverse; }
+    .ring2::after { background:var(--accent2); box-shadow:0 0 8px var(--accent2); }
+    @keyframes spinOrbit { from{transform:translate(-50%,-50%) rotate(0deg)} to{transform:translate(-50%,-50%) rotate(360deg)} }
+    .robot-name-wrap { display:flex; align-items:center; justify-content:center; gap:10px; margin-bottom:16px; }
+    .robot-name { font-size:20px; font-weight:700; letter-spacing:2px; background:linear-gradient(90deg,var(--accent),var(--accent2)); -webkit-background-clip:text; -webkit-text-fill-color:transparent; }
+    .ai-badge { font-family:'Space Mono',monospace; font-size:9px; letter-spacing:2px; text-transform:uppercase; color:white; background:linear-gradient(135deg,var(--accent),var(--accent2)); padding:3px 8px; border-radius:99px; }
+    .video-wrap { position:relative; width:220px; height:310px; margin:0 auto; border-radius:16px; overflow:hidden; }
+    .video-wrap::before { content:''; position:absolute; inset:-2px; border-radius:18px; background:linear-gradient(135deg,var(--accent),transparent,var(--accent2)); z-index:0; opacity:.55; transition:opacity .5s; }
+    .video-wrap.speaking::before { opacity:1; animation:borderGlow 2s ease-in-out infinite; }
+    @keyframes borderGlow { 0%,100%{background:linear-gradient(135deg,var(--accent),transparent,var(--accent2));filter:brightness(1)} 50%{background:linear-gradient(135deg,var(--accent2),transparent,var(--accent));filter:brightness(1.4)} }
+    .video-inner { position:relative; z-index:1; width:calc(100% - 4px); height:calc(100% - 4px); margin:2px; border-radius:14px; overflow:hidden; background:#080820; }
+    .character-video { width:100%; height:100%; object-fit:cover; display:block; }
+    .video-overlay { position:absolute; inset:0; background:linear-gradient(to bottom,transparent 50%,rgba(6,6,17,.6) 100%); pointer-events:none; }
+    .waveform { display:flex; align-items:center; justify-content:center; gap:3px; height:26px; margin-top:14px; }
+    .wave-bar { width:3px; border-radius:99px; background:var(--accent); opacity:.3; animation:waveIdle 2s ease-in-out infinite; }
+    .wave-bar:nth-child(2){animation-delay:.1s}.wave-bar:nth-child(3){animation-delay:.2s}.wave-bar:nth-child(4){animation-delay:.3s}.wave-bar:nth-child(5){animation-delay:.4s}.wave-bar:nth-child(6){animation-delay:.3s}.wave-bar:nth-child(7){animation-delay:.2s}.wave-bar:nth-child(8){animation-delay:.1s}
+    @keyframes waveIdle { 0%,100%{height:5px} 50%{height:10px} }
+    .waveform.active .wave-bar { opacity:1; animation:waveActive .6s ease-in-out infinite; }
+    .waveform.active .wave-bar:nth-child(1){animation-duration:.5s}.waveform.active .wave-bar:nth-child(2){animation-delay:.07s;animation-duration:.6s}.waveform.active .wave-bar:nth-child(3){animation-delay:.14s;animation-duration:.4s}.waveform.active .wave-bar:nth-child(4){animation-delay:.21s;animation-duration:.7s}.waveform.active .wave-bar:nth-child(5){animation-delay:.28s;animation-duration:.5s}.waveform.active .wave-bar:nth-child(6){animation-delay:.21s;animation-duration:.6s}.waveform.active .wave-bar:nth-child(7){animation-delay:.14s;animation-duration:.4s}.waveform.active .wave-bar:nth-child(8){animation-delay:.07s;animation-duration:.7s}
+    @keyframes waveActive { 0%,100%{height:5px} 50%{height:24px} }
+    .robot-status { margin-top:9px; font-family:'Space Mono',monospace; font-size:10px; letter-spacing:2px; text-transform:uppercase; color:var(--text-dim); }
+    .robot-status.speaking { color:var(--accent); }
+    .stats-row { display:grid; grid-template-columns:1fr 1fr 1fr; gap:7px; margin-top:14px; }
+    .stat-card { background:rgba(10,10,30,.5); border:1px solid var(--border); border-radius:9px; padding:9px; text-align:center; }
+    .stat-num { font-family:'Space Mono',monospace; font-size:16px; font-weight:700; background:linear-gradient(90deg,var(--accent),var(--accent2)); -webkit-background-clip:text; -webkit-text-fill-color:transparent; }
+    .stat-label { font-size:9px; color:var(--text-dim); margin-top:2px; }
+
+    .toast { position:fixed; bottom:26px; left:50%; transform:translateX(-50%) translateY(20px); background:rgba(20,20,50,.97); border:1px solid var(--border); backdrop-filter:blur(20px); padding:10px 20px; border-radius:10px; font-size:13px; color:var(--text); opacity:0; transition:all .3s; z-index:9999; white-space:nowrap; }
+    .toast.show { opacity:1; transform:translateX(-50%) translateY(0); }
+
+    ::-webkit-scrollbar{width:4px}::-webkit-scrollbar-track{background:transparent}::-webkit-scrollbar-thumb{background:var(--accent);border-radius:99px}
+
+    @media(max-width:1200px){
+      .main{grid-template-columns:minmax(0,1fr) 360px;padding:0 24px 32px;gap:22px}
+      .panel{padding:30px 28px}
+      .tab-nav,.header{padding-left:24px;padding-right:24px}
+    }
+    @media(max-width:960px){
+      .header{padding:14px 18px}
+      .logo-name{font-size:18px}
+      .logo-tag{font-size:9px;letter-spacing:1.5px}
+      .status-pill{padding:6px 10px}
+      .tab-nav{padding:14px 18px 0;gap:8px}
+      .tab-btn{flex:1;justify-content:center;padding:10px 12px;font-size:12px}
+      .main{grid-template-columns:1fr;padding:0 18px 26px;gap:18px}
+      .char-panel{position:relative;top:0;flex-direction:column-reverse}
+      .panel,.chat-panel{border-radius:0 0 14px 14px}
+      .chat-panel{height:62vh;min-height:400px}
+      .panel-heading{font-size:22px}
+      .category-grid{grid-template-columns:1fr 1fr}
+      .robot-svg-wrap svg{width:min(100%,230px);height:auto}
+      #speechText{max-height:130px}
+    }
+    @media(max-width:760px){
+      .header{flex-wrap:wrap;gap:10px;justify-content:space-between}
+      .status-pill{font-size:11px}
+      .tab-nav{display:grid;grid-template-columns:1fr 1fr}
+      .tab-btn{width:100%}
+      .panel{padding:22px 16px}
+      .panel-title{font-size:11px;letter-spacing:2px}
+      .panel-heading{font-size:20px;margin-bottom:20px}
+      textarea{font-size:14px;min-height:108px;padding:14px}
+      .chat-panel{height:60svh;min-height:360px}
+      .chat-topbar{padding:14px 14px}
+      .chat-messages{padding:14px}
+      .chat-input-bar{padding:10px}
+      .msg-bubble{max-width:88%;font-size:13px}
+      .cat-inner{padding:10px 12px;font-size:12px}
+      .lang-inner{font-size:12px;padding:9px}
+      .submit-btn{padding:14px 18px;font-size:14px}
+      .stats-row{grid-template-columns:1fr 1fr}
+      .routine-grid{grid-template-columns:1fr}
+      .field-grid{grid-template-columns:1fr}
+    }
+    @media(max-width:520px){
+      .header{padding:12px}
+      .logo{gap:8px}
+      .logo-icon{width:34px;height:34px;font-size:16px}
+      .logo-name{font-size:16px}
+      .tab-nav{padding:12px 12px 0;grid-template-columns:1fr}
+      .tab-btn{border-radius:10px;font-size:12px}
+      .main{padding:0 12px 20px;gap:14px}
+      .panel,.chat-panel,.bubble,.robot-frame{border-radius:12px}
+      .category-grid{grid-template-columns:1fr}
+      .chat-panel{height:58svh;min-height:330px}
+      .chat-row{gap:6px}
+      .icon-btn,.send-btn{width:40px;height:40px}
+      .robot-name{font-size:18px}
+      .ring1,.ring2{display:none}
+      .robot-svg-wrap svg{width:min(100%,200px);height:auto}
+      .toast{left:12px;right:12px;transform:translateY(20px);white-space:normal;text-align:center}
+      .toast.show{transform:translateY(0)}
+    }
+
+    /* ── SVG Robot ── */
+    .robot-svg-wrap {
+      position: relative;
+      display: flex; align-items: center; justify-content: center;
+      margin: 0 auto 4px;
+      animation: rFloat 4s ease-in-out infinite;
+      filter: drop-shadow(0 16px 36px rgba(124,109,250,0.3));
+      transition: filter 0.5s;
+    }
+    .robot-svg-wrap.speaking {
+      filter: drop-shadow(0 16px 48px rgba(124,109,250,0.6)) drop-shadow(0 0 24px rgba(250,109,181,0.3));
+    }
+    @keyframes rFloat {
+      0%,100% { transform: translateY(0); }
+      50% { transform: translateY(-12px); }
+    }
+    .robot-floor-glow {
+      position: absolute;
+      bottom: -8px; left: 50%;
+      transform: translateX(-50%);
+      width: 180px; height: 22px;
+      background: radial-gradient(ellipse, rgba(124,109,250,0.45) 0%, transparent 70%);
+      filter: blur(6px);
+      animation: rFloor 3s ease-in-out infinite;
+    }
+    @keyframes rFloor {
+      0%,100% { opacity:0.6; transform:translateX(-50%) scaleX(1); }
+      50% { opacity:1; transform:translateX(-50%) scaleX(1.1); }
+    }
+    /* Eye blink */
+    @keyframes rBlink {
+      0%,90%,100%{transform:scaleY(1)} 95%{transform:scaleY(0.05)}
+    }
+    .r-eye-left  { animation: rBlink 4s ease-in-out infinite; transform-origin: 118px 83px; }
+    .r-eye-right { animation: rBlink 4s ease-in-out infinite 0.12s; transform-origin: 182px 83px; }
+    /* Pupil drift */
+    @keyframes rPupil {
+      0%,100%{transform:translate(0,0)} 25%{transform:translate(3px,-2px)} 50%{transform:translate(-2px,2px)} 75%{transform:translate(2px,2px)}
+    }
+    .r-pupil-l,.r-pupil-r { animation: rPupil 7s ease-in-out infinite; }
+    .r-pupil-r { animation-delay: 0.6s; }
+    /* Antenna pulse */
+    @keyframes rAntenna {
+      0%,100%{ r:5; opacity:0.8; } 50%{ r:8; opacity:1; }
+    }
+    .r-antenna-tip { animation: rAntenna 2s ease-in-out infinite; }
+    /* Chest glow */
+    @keyframes rChest {
+      0%,100%{opacity:0.5} 50%{opacity:1}
+    }
+    .r-chest-core { animation: rChest 2.5s ease-in-out infinite; }
+    /* Energy ring */
+    @keyframes rEnergy {
+      0%{stroke-dashoffset:300;opacity:0} 20%{opacity:0.7} 80%{opacity:0.7} 100%{stroke-dashoffset:0;opacity:0}
+    }
+    .r-energy-ring { stroke-dasharray:300; animation: rEnergy 4s ease-in-out infinite; }
+    /* Arm sway */
+    @keyframes rArmL { 0%,100%{transform:rotate(-3deg)} 50%{transform:rotate(3deg)} }
+    @keyframes rArmR { 0%,100%{transform:rotate(3deg)} 50%{transform:rotate(-3deg)} }
+    .r-arm-left  { animation: rArmL 4s ease-in-out infinite; transform-origin: 76px 162px; }
+    .r-arm-right { animation: rArmR 4s ease-in-out infinite; transform-origin: 224px 162px; }
+    /* Body breathe */
+    @keyframes rBreathe { 0%,100%{transform:scaleY(1)} 50%{transform:scaleY(1.015)} }
+    .r-body { animation: rBreathe 4s ease-in-out infinite; transform-origin: 150px 300px; }
+    /* Scanline */
+    @keyframes rScan {
+      0%{transform:translateY(-100%);opacity:0} 10%{opacity:0.4} 90%{opacity:0.4} 100%{transform:translateY(100%);opacity:0}
+    }
+    .r-scanline { animation: rScan 3s linear infinite; }
+  </style>
+</head>
+<body>
+<div class="bg-scene"><div class="bg-grid"></div></div>
+
+<div class="app">
+
+  <header class="header">
+    <div class="logo">
+      <div class="logo-icon">🤖</div>
+      <div>
+        <div class="logo-name">Veloria</div>
+        <div class="logo-tag">Emotional AI · v2.1</div>
+      </div>
+    </div>
+    <div class="status-pill"><div class="status-dot"></div><span>Online</span></div>
+  </header>
+
+  <div class="tab-nav">
+    <button class="tab-btn active" onclick="switchTab('analyze')" id="tab-analyze">
+      <div class="tab-dot"></div>🧠 Emotional Analysis
+    </button>
+    <button class="tab-btn" onclick="switchTab('chat')" id="tab-chat">
+      <div class="tab-dot"></div>💬 Chat with Veloria
+    </button>
+    <button class="tab-btn" onclick="switchTab('routine')" id="tab-routine">
+      <div class="tab-dot"></div>📅 Routine Planner
+    </button>
+    <button class="tab-btn" onclick="switchTab('weight')" id="tab-weight">
+      <div class="tab-dot"></div>⚖️ Weight Goal Planner
+    </button>
+  </div>
+
+  <div class="main">
+
+    <!-- ══ TAB 1: ANALYZE ══ -->
+    <div class="tab-page active" id="page-analyze">
+      <div class="panel">
+        <div class="panel-title">Emotional Intelligence Engine</div>
+        <div class="panel-heading">How are you feeling <span>right now?</span></div>
+
+        <div class="input-wrap">
+          <label class="section-label">Your Message</label>
+          <textarea id="text" rows="5" placeholder="Tell Veloria what's on your mind… she's here to listen." oninput="updateCounter(this)"></textarea>
+          <div class="char-counter"><span id="charCount">0</span> chars</div>
+        </div>
+
+        <label class="section-label">Focus Area</label>
+        <div class="category-grid">
+          <label class="cat-btn"><input type="radio" name="cat" value="current condition"><div class="cat-inner"><span class="cat-icon">📊</span><span>Current Condition</span></div></label>
+          <label class="cat-btn"><input type="radio" name="cat" value="strength"><div class="cat-inner"><span class="cat-icon">💪</span><span>Strengths</span></div></label>
+          <label class="cat-btn"><input type="radio" name="cat" value="weakness"><div class="cat-inner"><span class="cat-icon">🔍</span><span>Weaknesses</span></div></label>
+          <label class="cat-btn"><input type="radio" name="cat" value="motivational advice"><div class="cat-inner"><span class="cat-icon">🚀</span><span>Motivational Advice</span></div></label>
+          <label class="cat-btn"><input type="radio" name="cat" value="what should i do now"><div class="cat-inner"><span class="cat-icon">🧭</span><span>What Should I Do</span></div></label>
+          <label class="cat-btn"><input type="radio" name="cat" value="better living"><div class="cat-inner"><span class="cat-icon">🌱</span><span>Better Living</span></div></label>
+        </div>
+
+        <label class="section-label">Language</label>
+        <div class="lang-toggle">
+          <label class="lang-btn"><input type="radio" name="language" value="en" checked><div class="lang-inner">🇺🇸 English</div></label>
+          <label class="lang-btn"><input type="radio" name="language" value="ml"><div class="lang-inner">🇮🇳 മലയാളം</div></label>
+        </div>
+
+        <button class="submit-btn" onclick="sendAnalyze()" id="submitBtn">
+          <div class="btn-text" style="display:flex;align-items:center;justify-content:center;gap:8px"><span>✨</span><span>Talk to Veloria</span></div>
+          <div class="btn-loader"><span></span><span></span><span></span><span style="margin-left:4px;font-size:12px;opacity:.8">Thinking…</span></div>
+        </button>
+      </div>
+    </div>
+
+    <!-- ══ TAB 2: CHAT ══ -->
+    <div class="tab-page" id="page-chat">
+      <div class="chat-panel">
+
+        <div class="chat-topbar">
+          <div class="chat-topbar-left">
+            <div class="chat-avatar">🤖</div>
+            <div>
+              <div class="chat-name">Veloria</div>
+              <div class="chat-subtitle" id="chatStatus">Ready to chat</div>
+            </div>
+          </div>
+          <button class="chat-clear-btn" onclick="clearChat()">Clear</button>
+        </div>
+
+        <div class="chat-messages" id="chatMessages">
+          <div class="chat-empty" id="chatEmpty">
+            <div class="chat-empty-icon">💜</div>
+            <h3>Start a conversation</h3>
+            <p>Every reply from Veloria comes with her voice. Just type or speak.</p>
+            <div class="chips">
+              <div class="chip" onclick="useSuggestion(this)">I'm feeling anxious today</div>
+              <div class="chip" onclick="useSuggestion(this)">I need some motivation</div>
+              <div class="chip" onclick="useSuggestion(this)">How can I be happier?</div>
+              <div class="chip" onclick="useSuggestion(this)">I feel lost right now</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="typing-row" id="typingRow">
+          <div style="width:26px;height:26px;border-radius:7px;background:linear-gradient(135deg,var(--accent),var(--accent2));display:flex;align-items:center;justify-content:center;font-size:13px;flex-shrink:0">🤖</div>
+          <div class="typing-dots"><span></span><span></span><span></span></div>
+        </div>
+
+        <div class="chat-input-bar">
+          <div class="chat-lang-row">
+            <label><input type="radio" name="clang" value="en" checked><span class="lang-chip">🇺🇸 English</span></label>
+            <label><input type="radio" name="clang" value="ml"><span class="lang-chip">🇮🇳 Malayalam</span></label>
+          </div>
+          <div class="chat-row">
+            <textarea class="chat-field" id="chatInput" rows="1"
+              placeholder="Type a message… (Enter to send, Shift+Enter for new line)"
+              oninput="autoResize(this)" onkeydown="chatKey(event)"></textarea>
+            <button class="icon-btn" id="micBtn" onclick="toggleMic()" title="Speak your message">🎙️</button>
+            <button class="send-btn" onclick="sendChat()" id="sendBtn">➤</button>
+          </div>
+        </div>
+
+      </div>
+    </div>
+
+    <!-- ══ TAB 3: ROUTINE ══ -->
+    <div class="tab-page" id="page-routine">
+      <div class="panel">
+        <div class="panel-title">Daily Routine Planner</div>
+        <div class="panel-heading">Share your <span>current day</span> and get a healthier schedule</div>
+
+        <div class="input-wrap">
+          <label class="section-label">Your Current Routine</label>
+          <textarea id="routineText" rows="7" placeholder="Example: I wake up at 9:30, skip breakfast, work late till night, sleep at 2am..."></textarea>
+        </div>
+
+        <button class="submit-btn" onclick="sendRoutine()" id="routineBtn">
+          <div class="btn-text" style="display:flex;align-items:center;justify-content:center;gap:8px"><span>🗓️</span><span>Create Healthy Schedule</span></div>
+          <div class="btn-loader"><span></span><span></span><span></span><span style="margin-left:4px;font-size:12px;opacity:.8">Planning…</span></div>
+        </button>
+
+        <div class="routine-output" id="routineResult"></div>
+      </div>
+    </div>
+
+    <div class="tab-page" id="page-weight">
+      <div class="panel">
+        <div class="panel-title">Weight Goal Planner</div>
+        <div class="panel-heading">Build your <span>weight goal routine</span></div>
+
+        <div class="field-grid">
+          <div>
+            <label class="section-label">Age</label>
+            <input id="weightAge" class="field-input" type="number" min="10" max="100" placeholder="e.g. 27" />
+          </div>
+          <div>
+            <label class="section-label">Current Weight (kg)</label>
+            <input id="weightCurrent" class="field-input" type="number" step="0.1" min="20" placeholder="e.g. 82" />
+          </div>
+        </div>
+
+        <div class="field-grid">
+          <div>
+            <label class="section-label">Desired Weight (kg)</label>
+            <input id="weightTarget" class="field-input" type="number" step="0.1" min="20" placeholder="e.g. 72" />
+          </div>
+          <div>
+            <label class="section-label">Diet Type</label>
+            <select id="weightDiet" class="field-select">
+              <option value="vegetarian">Vegetarian</option>
+              <option value="non-vegetarian">Non-Vegetarian</option>
+              <option value="both" selected>Both</option>
+            </select>
+          </div>
+        </div>
+
+        <button class="submit-btn" onclick="sendWeightPlan()" id="weightBtn">
+          <div class="btn-text" style="display:flex;align-items:center;justify-content:center;gap:8px"><span>⚖️</span><span>Create Weight Routine</span></div>
+          <div class="btn-loader"><span></span><span></span><span></span><span style="margin-left:4px;font-size:12px;opacity:.8">Planning…</span></div>
+        </button>
+
+        <div class="weight-output" id="weightResult"></div>
+      </div>
+    </div>    <!-- ══ CHARACTER PANEL (always right) ══ -->
+<div class="char-panel" id="charPanel">
+
+      <div class="bubble" id="speechBubble">
+        <div class="bubble-header">
+          <span class="bubble-who">Veloria says</span>
+          <button class="bubble-copy" onclick="copyBubble()">copy</button>
+        </div>
+        <div id="speechText"></div>
+      </div>
+
+      <div class="robot-frame">
+        <div class="orbit-ring ring1"></div>
+        <div class="orbit-ring ring2"></div>
+        <div class="robot-name-wrap">
+          <span class="robot-name" id="robotNameEl">Veloria</span>
+          <span class="ai-badge">AI</span>
+        </div>
+
+        <!-- ── SVG ROBOT ── -->
+        <div class="robot-svg-wrap" id="robotSvgWrap">
+          <svg id="robotSVG" width="260" height="330" viewBox="0 0 300 380" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <defs>
+              <linearGradient id="rBodyGrad" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#1a1a40"/><stop offset="100%" stop-color="#0d0d25"/></linearGradient>
+              <linearGradient id="rHeadGrad" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#22224a"/><stop offset="100%" stop-color="#141430"/></linearGradient>
+              <linearGradient id="rAccent" x1="0" y1="0" x2="1" y2="0"><stop offset="0%" stop-color="#7c6dfa"/><stop offset="100%" stop-color="#fa6db5"/></linearGradient>
+              <radialGradient id="rEyeL" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="#6df4fa"/><stop offset="60%" stop-color="#7c6dfa" stop-opacity="0.8"/><stop offset="100%" stop-color="#7c6dfa" stop-opacity="0"/></radialGradient>
+              <radialGradient id="rEyeR" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="#6df4fa"/><stop offset="60%" stop-color="#7c6dfa" stop-opacity="0.8"/><stop offset="100%" stop-color="#7c6dfa" stop-opacity="0"/></radialGradient>
+              <radialGradient id="rCore" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="#6df4fa"/><stop offset="50%" stop-color="#7c6dfa"/><stop offset="100%" stop-color="#7c6dfa" stop-opacity="0"/></radialGradient>
+              <clipPath id="rBodyClip"><rect x="88" y="155" width="124" height="150" rx="18"/></clipPath>
+              <clipPath id="rHeadClip"><rect x="80" y="52" width="140" height="115" rx="22"/></clipPath>
+              <filter id="rGlow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="4" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+              <filter id="rSoftGlow" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="6" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+            </defs>
+            <!-- Legs -->
+            <rect x="108" y="300" width="34" height="60" rx="10" fill="url(#rBodyGrad)" stroke="rgba(124,109,250,0.3)" stroke-width="1.5"/>
+            <rect x="112" y="340" width="26" height="6" rx="3" fill="url(#rAccent)" opacity="0.4"/>
+            <rect x="104" y="354" width="42" height="14" rx="7" fill="#141430" stroke="rgba(124,109,250,0.4)" stroke-width="1.5"/>
+            <rect x="158" y="300" width="34" height="60" rx="10" fill="url(#rBodyGrad)" stroke="rgba(124,109,250,0.3)" stroke-width="1.5"/>
+            <rect x="162" y="340" width="26" height="6" rx="3" fill="url(#rAccent)" opacity="0.4"/>
+            <rect x="154" y="354" width="42" height="14" rx="7" fill="#141430" stroke="rgba(124,109,250,0.4)" stroke-width="1.5"/>
+            <rect x="108" y="294" width="84" height="14" rx="6" fill="#0f0f28" stroke="rgba(124,109,250,0.3)" stroke-width="1"/>
+            <!-- Arms -->
+            <g class="r-arm-left">
+              <rect x="60" y="162" width="32" height="90" rx="14" fill="url(#rBodyGrad)" stroke="rgba(124,109,250,0.3)" stroke-width="1.5"/>
+              <circle cx="76" cy="215" r="8" fill="#0f0f28" stroke="rgba(124,109,250,0.4)" stroke-width="1.5"/>
+              <ellipse cx="76" cy="258" rx="13" ry="14" fill="#141430" stroke="rgba(124,109,250,0.4)" stroke-width="1.5"/>
+              <line x1="70" y1="252" x2="68" y2="264" stroke="rgba(124,109,250,0.4)" stroke-width="1.5" stroke-linecap="round"/>
+              <line x1="76" y1="250" x2="76" y2="265" stroke="rgba(124,109,250,0.4)" stroke-width="1.5" stroke-linecap="round"/>
+              <line x1="82" y1="252" x2="84" y2="264" stroke="rgba(124,109,250,0.4)" stroke-width="1.5" stroke-linecap="round"/>
+              <rect x="65" y="185" width="22" height="4" rx="2" fill="url(#rAccent)" opacity="0.5"/>
+            </g>
+            <g class="r-arm-right">
+              <rect x="208" y="162" width="32" height="90" rx="14" fill="url(#rBodyGrad)" stroke="rgba(124,109,250,0.3)" stroke-width="1.5"/>
+              <circle cx="224" cy="215" r="8" fill="#0f0f28" stroke="rgba(124,109,250,0.4)" stroke-width="1.5"/>
+              <ellipse cx="224" cy="258" rx="13" ry="14" fill="#141430" stroke="rgba(124,109,250,0.4)" stroke-width="1.5"/>
+              <line x1="218" y1="252" x2="216" y2="264" stroke="rgba(124,109,250,0.4)" stroke-width="1.5" stroke-linecap="round"/>
+              <line x1="224" y1="250" x2="224" y2="265" stroke="rgba(124,109,250,0.4)" stroke-width="1.5" stroke-linecap="round"/>
+              <line x1="230" y1="252" x2="232" y2="264" stroke="rgba(124,109,250,0.4)" stroke-width="1.5" stroke-linecap="round"/>
+              <rect x="213" y="185" width="22" height="4" rx="2" fill="url(#rAccent)" opacity="0.5"/>
+            </g>
+            <!-- Body -->
+            <g class="r-body">
+              <rect x="88" y="155" width="124" height="150" rx="18" fill="url(#rBodyGrad)" stroke="rgba(124,109,250,0.35)" stroke-width="1.5"/>
+              <rect x="88" y="155" width="30" height="20" rx="6" fill="#0f0f28" stroke="rgba(124,109,250,0.3)" stroke-width="1"/>
+              <rect x="182" y="155" width="30" height="20" rx="6" fill="#0f0f28" stroke="rgba(124,109,250,0.3)" stroke-width="1"/>
+              <rect x="104" y="170" width="92" height="72" rx="12" fill="#0c0c22" stroke="rgba(124,109,250,0.25)" stroke-width="1"/>
+              <circle cx="150" cy="195" r="20" fill="#0a0a1e" stroke="rgba(124,109,250,0.4)" stroke-width="1.5"/>
+              <circle cx="150" cy="195" r="14" fill="url(#rCore)" class="r-chest-core" filter="url(#rSoftGlow)"/>
+              <circle cx="150" cy="195" r="6" fill="white" opacity="0.9" filter="url(#rGlow)"/>
+              <circle cx="150" cy="195" r="22" stroke="url(#rAccent)" stroke-width="1.5" fill="none" class="r-energy-ring" stroke-linecap="round"/>
+              <rect x="112" y="222" width="76" height="5" rx="2.5" fill="#0f0f28"/>
+              <rect x="112" y="222" width="52" height="5" rx="2.5" fill="url(#rAccent)" opacity="0.8"/>
+              <rect x="112" y="231" width="76" height="5" rx="2.5" fill="#0f0f28"/>
+              <rect x="112" y="231" width="64" height="5" rx="2.5" fill="url(#rAccent)" opacity="0.6"/>
+              <rect x="104" y="252" width="92" height="40" rx="10" fill="#0c0c22" stroke="rgba(124,109,250,0.2)" stroke-width="1"/>
+              <circle cx="122" cy="272" r="4" fill="rgba(124,109,250,0.4)"/>
+              <circle cx="136" cy="272" r="4" fill="rgba(250,109,181,0.4)"/>
+              <circle cx="150" cy="272" r="4" fill="rgba(109,244,250,0.4)"/>
+              <circle cx="164" cy="272" r="4" fill="rgba(124,109,250,0.4)"/>
+              <circle cx="178" cy="272" r="4" fill="rgba(250,109,181,0.4)"/>
+              <rect x="91" y="200" width="8" height="40" rx="4" fill="rgba(124,109,250,0.2)"/>
+              <rect x="201" y="200" width="8" height="40" rx="4" fill="rgba(124,109,250,0.2)"/>
+              <rect x="88" y="0" width="124" height="3" fill="rgba(109,244,250,0.07)" class="r-scanline" clip-path="url(#rBodyClip)"/>
+            </g>
+            <!-- Neck -->
+            <rect x="132" y="144" width="36" height="16" rx="6" fill="#0f0f28" stroke="rgba(124,109,250,0.3)" stroke-width="1.5"/>
+            <rect x="138" y="148" width="24" height="8" rx="3" fill="rgba(124,109,250,0.2)"/>
+            <!-- Head -->
+            <g filter="url(#rSoftGlow)">
+              <rect x="80" y="42" width="140" height="108" rx="24" fill="url(#rHeadGrad)" stroke="rgba(124,109,250,0.4)" stroke-width="1.5"/>
+            </g>
+            <rect x="90" y="52" width="120" height="88" rx="18" fill="#0c0c22" stroke="rgba(124,109,250,0.15)" stroke-width="1"/>
+            <rect x="80" y="0" width="140" height="2" fill="rgba(109,244,250,0.05)" class="r-scanline" clip-path="url(#rHeadClip)" style="animation-delay:1.5s"/>
+            <!-- Eyes -->
+            <rect x="96" y="66" width="44" height="34" rx="10" fill="#080820" stroke="rgba(124,109,250,0.3)" stroke-width="1.5"/>
+            <ellipse cx="118" cy="83" rx="18" ry="13" fill="url(#rEyeL)" class="r-eye-left" opacity="0.9" filter="url(#rGlow)"/>
+            <g class="r-pupil-l"><circle cx="118" cy="83" r="7" fill="#0a0a1e"/><circle cx="118" cy="83" r="5" fill="#6df4fa" opacity="0.95"/><circle cx="116" cy="81" r="2" fill="white" opacity="0.9"/></g>
+            <rect x="160" y="66" width="44" height="34" rx="10" fill="#080820" stroke="rgba(124,109,250,0.3)" stroke-width="1.5"/>
+            <ellipse cx="182" cy="83" rx="18" ry="13" fill="url(#rEyeR)" class="r-eye-right" opacity="0.9" filter="url(#rGlow)"/>
+            <g class="r-pupil-r" style="animation-delay:0.5s"><circle cx="182" cy="83" r="7" fill="#0a0a1e"/><circle cx="182" cy="83" r="5" fill="#6df4fa" opacity="0.95"/><circle cx="180" cy="81" r="2" fill="white" opacity="0.9"/></g>
+            <!-- Nose -->
+            <circle cx="150" cy="100" r="5" fill="#0f0f28" stroke="rgba(124,109,250,0.4)" stroke-width="1.5"/>
+            <circle cx="150" cy="100" r="2.5" fill="rgba(124,109,250,0.6)"/>
+            <!-- Mouth -->
+            <rect x="108" y="115" width="84" height="22" rx="11" fill="#080820" stroke="rgba(124,109,250,0.3)" stroke-width="1.5"/>
+            <g id="rMouthBars">
+              <rect class="r-mouth-bar" x="116" y="120" width="5" height="12" rx="2.5" fill="url(#rAccent)" opacity="0.5"/>
+              <rect class="r-mouth-bar" x="124" y="119" width="5" height="14" rx="2.5" fill="url(#rAccent)" opacity="0.6"/>
+              <rect class="r-mouth-bar" x="132" y="118" width="5" height="16" rx="2.5" fill="url(#rAccent)" opacity="0.7"/>
+              <rect class="r-mouth-bar" x="140" y="117" width="5" height="18" rx="2.5" fill="url(#rAccent)" opacity="0.9"/>
+              <rect class="r-mouth-bar" x="148" y="118" width="5" height="16" rx="2.5" fill="url(#rAccent)" opacity="0.7"/>
+              <rect class="r-mouth-bar" x="156" y="119" width="5" height="14" rx="2.5" fill="url(#rAccent)" opacity="0.6"/>
+              <rect class="r-mouth-bar" x="164" y="120" width="5" height="12" rx="2.5" fill="url(#rAccent)" opacity="0.5"/>
+              <rect class="r-mouth-bar" x="172" y="121" width="5" height="10" rx="2.5" fill="url(#rAccent)" opacity="0.4"/>
+              <rect class="r-mouth-bar" x="180" y="122" width="5" height="8" rx="2.5" fill="url(#rAccent)" opacity="0.3"/>
+            </g>
+            <!-- Antenna -->
+            <line x1="150" y1="42" x2="150" y2="14" stroke="rgba(124,109,250,0.5)" stroke-width="2" stroke-linecap="round"/>
+            <circle cx="150" cy="10" r="5" fill="#7c6dfa" class="r-antenna-tip" filter="url(#rGlow)"/>
+            <line x1="150" y1="28" x2="136" y2="20" stroke="rgba(124,109,250,0.3)" stroke-width="1.5" stroke-linecap="round"/>
+            <line x1="150" y1="28" x2="164" y2="20" stroke="rgba(124,109,250,0.3)" stroke-width="1.5" stroke-linecap="round"/>
+            <circle cx="136" cy="20" r="3" fill="#fa6db5" opacity="0.8" filter="url(#rGlow)"/>
+            <circle cx="164" cy="20" r="3" fill="#6df4fa" opacity="0.8" filter="url(#rGlow)"/>
+            <!-- Ear panels -->
+            <rect x="70" y="68" width="14" height="28" rx="6" fill="#0f0f28" stroke="rgba(124,109,250,0.3)" stroke-width="1.5"/>
+            <rect x="216" y="68" width="14" height="28" rx="6" fill="#0f0f28" stroke="rgba(124,109,250,0.3)" stroke-width="1.5"/>
+            <rect x="73" y="74" width="8" height="4" rx="2" fill="rgba(124,109,250,0.4)"/>
+            <rect x="73" y="81" width="8" height="4" rx="2" fill="rgba(250,109,181,0.4)"/>
+            <rect x="73" y="88" width="8" height="4" rx="2" fill="rgba(109,244,250,0.4)"/>
+            <rect x="219" y="74" width="8" height="4" rx="2" fill="rgba(124,109,250,0.4)"/>
+            <rect x="219" y="81" width="8" height="4" rx="2" fill="rgba(250,109,181,0.4)"/>
+            <rect x="219" y="88" width="8" height="4" rx="2" fill="rgba(109,244,250,0.4)"/>
+            <rect x="100" y="44" width="100" height="3" rx="1.5" fill="url(#rAccent)" opacity="0.4"/>
+          </svg>
+          <!-- Floor glow -->
+          <div class="robot-floor-glow"></div>
+        </div>
+
+        <div class="waveform" id="waveform">
+          <div class="wave-bar" style="height:7px"></div>
+          <div class="wave-bar" style="height:13px"></div>
+          <div class="wave-bar" style="height:19px"></div>
+          <div class="wave-bar" style="height:24px"></div>
+          <div class="wave-bar" style="height:27px"></div>
+          <div class="wave-bar" style="height:24px"></div>
+          <div class="wave-bar" style="height:19px"></div>
+          <div class="wave-bar" style="height:13px"></div>
+        </div>
+        <div class="robot-status" id="robotStatus">Ready to listen</div>
+        <div class="stats-row">
+          <div class="stat-card"><div class="stat-num" id="msgCount">0</div><div class="stat-label">Messages</div></div>
+          <div class="stat-card"><div class="stat-num">99%</div><div class="stat-label">Empathy</div></div>
+          <div class="stat-card"><div class="stat-num">24/7</div><div class="stat-label">Available</div></div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script src="./config.js"></script>
+<script>
+/* ── Refs ── */
+const robotSvgWrap = document.getElementById('robotSvgWrap');
+const waveform   = document.getElementById('waveform');
+const robotSt    = document.getElementById('robotStatus');
+const robotFrame = document.querySelector('.robot-frame');
+const bubble     = document.getElementById('speechBubble');
+const submitBtn  = document.getElementById('submitBtn');
+const routineBtn = document.getElementById('routineBtn');
+const weightBtn  = document.getElementById('weightBtn');
+let msgCount     = 0;
+let currentAudio = null;
+let recognition  = null;
+let isRecording  = false;
+let chatHistory  = [];
+
+/* ── Mouth animation ── */
+const rMouthBars = document.querySelectorAll('.r-mouth-bar');
+let mouthInterval = null;
+let mouthActive = false;
+const mouthDefault = [12,14,16,18,16,14,12,10,8];
+
+function animateMouth() {
+  rMouthBars.forEach((bar, i) => {
+    const h = mouthActive ? (Math.random()*14+4) : mouthDefault[i];
+    const o = mouthActive ? (Math.random()*0.5+0.5) : [.5,.6,.7,.9,.7,.6,.5,.4,.3][i];
+    bar.setAttribute('height', h);
+    bar.style.opacity = o;
+    bar.setAttribute('y', mouthActive ? (126 - h) : (120 + (mouthDefault[i] === 18 ? -3 : mouthDefault[i] === 16 ? -2 : mouthDefault[i] === 14 ? -1 : 0)));
+  });
+}
+
+function startMouth() {
+  mouthActive = true;
+  clearInterval(mouthInterval);
+  mouthInterval = setInterval(animateMouth, 75);
+}
+function stopMouth() {
+  mouthActive = false;
+  clearInterval(mouthInterval);
+  animateMouth();
+}
+
+/* ── Tab switch ── */
+function switchTab(t) {
+  document.querySelectorAll('.tab-page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById('page-'+t).classList.add('active');
+  document.getElementById('tab-'+t).classList.add('active');
+  stopAudio();
+}
+
+/* ── Robot state ── */
+function startTalking() {
+  robotFrame?.classList.add('active');
+  robotSvgWrap.classList.add('speaking');
+  waveform.classList.add('active');
+  robotSt.textContent = 'Speaking…';
+  robotSt.classList.add('speaking');
+  startMouth();
+}
+function stopTalking() {
+  robotFrame?.classList.remove('active');
+  robotSvgWrap.classList.remove('speaking');
+  waveform.classList.remove('active');
+  robotSt.textContent = 'Ready to listen';
+  robotSt.classList.remove('speaking');
+  stopMouth();
+}
+function stopAudio() {
+  window.speechSynthesis.cancel();
+  if (currentAudio) { currentAudio.pause(); currentAudio = null; }
+  stopTalking();
+}
+
+/* ── TTS ── */
+function speakFallback(text, lang) {
+  const msg = new SpeechSynthesisUtterance(text);
+  const voices = window.speechSynthesis.getVoices();
+  if (lang === 'ml') {
+    msg.lang='ml-IN'; msg.rate=0.85; msg.pitch=1.15;
+    const v = voices.find(v=>v.lang.includes('ml')) || voices.find(v=>v.lang.includes('hi-IN')) || voices[0];
+    if(v) msg.voice=v;
+  } else {
+    msg.lang='en-US'; msg.pitch=1.5; msg.rate=1.0;
+    const v = voices.find(v=>v.lang.includes('en') && (v.name.toLowerCase().includes('david')||v.name.toLowerCase().includes('alex')));
+    if(v) msg.voice=v;
+  }
+  msg.onstart = startTalking;
+  msg.onend = stopTalking;
+  msg.onerror = stopTalking;
+  try { window.speechSynthesis.speak(msg); } catch(e) { stopTalking(); }
+}
+
+function playVoice(data, lang) {
+  stopAudio();
+  if (data.audio) {
+    const a = new Audio('data:audio/mp3;base64,'+data.audio);
+    a.playbackRate = 1.3; a.preservesPitch = true;
+    a.onplay = startTalking;
+    a.onended = stopTalking;
+    a.onerror = () => { stopTalking(); speakFallback(data.response, lang); };
+    currentAudio = a;
+    a.play().catch(() => speakFallback(data.response, lang));
+  } else {
+    speakFallback(data.response, lang);
+  }
+}
+
+function replaySpeech(text) {
+  const lang = document.querySelector('input[name="clang"]:checked')?.value || 'en';
+  stopAudio();
+  speakFallback(text, lang);
+}
+
+/* ── Toast ── */
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.classList.add('show');
+  setTimeout(()=>t.classList.remove('show'), 2600);
+}
+
+/* ── Analyze tab ── */
+function updateCounter(el) { document.getElementById('charCount').textContent = el.value.length; }
+function setLoading(on) { submitBtn.classList.toggle('loading', on); submitBtn.disabled = on; }
+function setRoutineLoading(on) { if (routineBtn) { routineBtn.classList.toggle('loading', on); routineBtn.disabled = on; } }
+function setWeightLoading(on) { if (weightBtn) { weightBtn.classList.toggle('loading', on); weightBtn.disabled = on; } }
+
+function sendAnalyze() {
+  const text = document.getElementById('text').value.trim();
+  const cat  = document.querySelector('input[name="cat"]:checked');
+  const lang = document.querySelector('input[name="language"]:checked');
+  if (!text) { showToast('⚠️ Please describe your feelings'); return; }
+  if (!cat)  { showToast('⚠️ Please select a focus area'); return; }
+  const language = lang?.value || 'en';
+  setLoading(true); bubble.classList.remove('show'); stopAudio();
+  robotSt.textContent = 'Processing…';
+
+  postAnalyze({ text, category:cat.value, language })
+  .then(data => {
+    setLoading(false); msgCount++;
+    document.getElementById('msgCount').textContent = msgCount;
+    document.getElementById('speechText').textContent = data.response;
+    bubble.classList.add('show');
+    playVoice(data, language);
+  })
+  .catch(()=>{ setLoading(false); stopTalking(); showToast('❌ Connection error.'); });
+}
+
+function renderRoutine(plan) {
+  const root = document.getElementById('routineResult');
+  if (!root) return;
+  const title = escHtml(plan?.title || 'Healthy Daily Routine');
+  const summary = escHtml(plan?.summary || '');
+  const cards = Array.isArray(plan?.cards) ? plan.cards : [];
+  const cardHtml = cards.map(c => `
+    <div class="routine-card">
+      <div class="routine-time">${escHtml(c.time || '--:--')}</div>
+      <div class="routine-slot">${escHtml(c.slot || 'Routine')}</div>
+      <div class="routine-task">${escHtml(c.task || '')}</div>
+      <div class="routine-notes">${escHtml(c.notes || '')}</div>
+      ${c.corrected_from ? `<div class="routine-correction">Corrected from: ${escHtml(c.corrected_from)}</div>` : ''}
+    </div>
+  `).join('');
+
+  root.innerHTML = `
+    <div class="routine-head">
+      <div class="routine-title">${title}</div>
+      <div class="routine-summary">${summary}</div>
+    </div>
+    <div class="routine-grid">${cardHtml}</div>
+  `;
+  root.classList.add('show');
+}
+
+function sendRoutine() {
+  const text = document.getElementById('routineText')?.value.trim();
+  const language = 'en';
+  if (!text) { showToast('⚠️ Please describe your daily routine'); return; }
+  setRoutineLoading(true);
+  postRoutine({ text, language })
+    .then(data => {
+      setRoutineLoading(false);
+      renderRoutine(data);
+      showToast('✅ Schedule generated');
+    })
+    .catch((err) => {
+      setRoutineLoading(false);
+      showToast('Error: ' + (err?.message || 'Could not generate routine'));
+    });
+}
+
+function renderWeightPlan(plan) {
+  const root = document.getElementById('weightResult');
+  if (!root) return;
+  const title = escHtml(plan?.title || 'Weight Goal Routine');
+  const summary = escHtml(plan?.summary || '');
+  const cards = Array.isArray(plan?.cards) ? plan.cards : [];
+  const cardHtml = cards.map(c => `
+    <div class="routine-card">
+      <div class="routine-time">${escHtml(c.time || '--:--')}</div>
+      <div class="routine-slot">${escHtml(c.slot || 'Routine')}</div>
+      <div class="routine-task">${escHtml(c.task || '')}</div>
+      <div class="routine-notes">${escHtml(c.notes || '')}</div>
+      ${c.corrected_from ? `<div class="routine-correction">Corrected from: ${escHtml(c.corrected_from)}</div>` : ''}
+    </div>
+  `).join('');
+
+  root.innerHTML = `
+    <div class="routine-head">
+      <div class="routine-title">${title}</div>
+      <div class="routine-summary">${summary}</div>
+    </div>
+    <div class="routine-grid">${cardHtml}</div>
+  `;
+  root.classList.add('show');
+}
+
+function sendWeightPlan() {
+  const age = Number(document.getElementById('weightAge')?.value || 0);
+  const currentWeight = Number(document.getElementById('weightCurrent')?.value || 0);
+  const targetWeight = Number(document.getElementById('weightTarget')?.value || 0);
+  const dietType = document.getElementById('weightDiet')?.value || 'both';
+  const language = 'en';
+
+  if (!age || !currentWeight || !targetWeight) {
+    showToast('⚠️ Enter age, current weight and desired weight');
+    return;
+  }
+  if (age < 10 || age > 100) {
+    showToast('⚠️ Age should be between 10 and 100');
+    return;
+  }
+  if (Math.abs(targetWeight - currentWeight) < 0.5) {
+    showToast('⚠️ Desired weight should differ from current weight');
+    return;
+  }
+
+  setWeightLoading(true);
+  postWeight({
+    age,
+    current_weight: currentWeight,
+    target_weight: targetWeight,
+    diet_type: dietType,
+    language
+  })
+    .then(data => {
+      setWeightLoading(false);
+      renderWeightPlan(data);
+      showToast('✅ Weight routine generated');
+    })
+    .catch((err) => {
+      setWeightLoading(false);
+      showToast('Error: ' + (err?.message || 'Could not generate weight plan'));
+    });
+}
+function copyBubble() {
+  navigator.clipboard.writeText(document.getElementById('speechText').textContent)
+    .then(()=>showToast('✅ Copied!'));
+}
+
+/* ── Chat tab ── */
+function clearChat() {
+  const msgs = document.getElementById('chatMessages');
+  msgs.innerHTML = `<div class="chat-empty" id="chatEmpty">
+    <div class="chat-empty-icon">💜</div>
+    <h3>Start a conversation</h3>
+    <p>Every reply from Veloria comes with her voice. Just type or speak.</p>
+    <div class="chips">
+      <div class="chip" onclick="useSuggestion(this)">I'm feeling anxious today</div>
+      <div class="chip" onclick="useSuggestion(this)">I need some motivation</div>
+      <div class="chip" onclick="useSuggestion(this)">How can I be happier?</div>
+      <div class="chip" onclick="useSuggestion(this)">I feel lost right now</div>
+    </div></div>`;
+  stopAudio(); bubble.classList.remove('show');
+  chatHistory = [];
+  document.getElementById('chatStatus').textContent = 'Ready to chat';
+}
+
+function useSuggestion(el) {
+  document.getElementById('chatInput').value = el.textContent;
+  sendChat();
+}
+
+function autoResize(el) { el.style.height='auto'; el.style.height = Math.min(el.scrollHeight,110)+'px'; }
+
+function chatKey(e) { if(e.key==='Enter'&&!e.shiftKey){ e.preventDefault(); sendChat(); } }
+
+function addMsg(role, text) {
+  const empty = document.getElementById('chatEmpty');
+  if (empty) empty.remove();
+  const msgs = document.getElementById('chatMessages');
+  const now = new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});
+  const d = document.createElement('div');
+  d.className = 'msg '+role;
+  const replayBtn = role==='bot'
+    ? `<button class="msg-replay" onclick="replaySpeech(this.dataset.t)" data-t="${text.replace(/"/g,'&quot;')}" title="Replay voice">🔊</button>`
+    : '';
+  d.innerHTML = `
+    <div class="msg-avatar">${role==='bot'?'🤖':'👤'}</div>
+    <div>
+      <div class="msg-bubble">${escHtml(text)}</div>
+      <div class="msg-meta">${now}${replayBtn}</div>
+    </div>`;
+  msgs.appendChild(d);
+  msgs.scrollTop = msgs.scrollHeight;
+}
+
+function escHtml(s) { return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+
+const sameOrigin = (window.location.origin && window.location.origin !== 'null')
+  ? window.location.origin
+  : null;
+
+const configuredApiBase = (window.VELORIA_CONFIG?.API_BASE || '').trim();
+const placeholderApiBase = 'https://web-production-1a44.up.railway.app/';
+const productionApiBase = configuredApiBase && configuredApiBase !== placeholderApiBase
+  ? configuredApiBase
+  : null;
+
+const API_BASES = Array.from(new Set([
+  localStorage.getItem('veloria_api_base'),
+  productionApiBase,
+  sameOrigin,
+  'http://127.0.0.1:8000',
+  'http://localhost:8000'
+].filter(Boolean)));
+
+async function postAnalyze(payload) {
+  return postApi('/analyze', payload);
+}
+
+async function postRoutine(payload) {
+  return postApi('/routine-plan', payload);
+}
+
+async function postWeight(payload) {
+  return postApi('/weight-plan', payload);
+}
+
+
+async function postApi(path, payload) {
+  let lastErr = null;
+  for (const base of API_BASES) {
+    try {
+      const res = await fetch(`${base}${path}`, {
+        method:'POST',
+        headers:{'Content-Type':'application/json'},
+        body: JSON.stringify(payload)
+      });
+      if (!res.ok) {
+        let detail = `HTTP ${res.status}`;
+        try {
+          const errJson = await res.json();
+          if (errJson?.detail) detail = String(errJson.detail);
+        } catch (_) {}
+        throw new Error(detail);
+      }
+      localStorage.setItem('veloria_api_base', base);
+      return await res.json();
+    } catch (err) {
+      lastErr = err;
+    }
+  }
+  if (lastErr) throw lastErr;
+  throw new Error('All API endpoints failed. Configure VELORIA_CONFIG.API_BASE in config.js or start backend on port 8000.');
+}
+
+function setTyping(on) {
+  document.getElementById('typingRow').classList.toggle('show', on);
+  document.getElementById('chatStatus').textContent = on ? 'Veloria is thinking…' : 'Ready to chat';
+  document.getElementById('sendBtn').disabled = on;
+}
+
+function sendChat() {
+  const input = document.getElementById('chatInput');
+  const text  = input.value.trim();
+  const lang  = document.querySelector('input[name="clang"]:checked')?.value || 'en';
+  if (!text) return;
+
+  addMsg('user', text);
+  input.value = ''; input.style.height = 'auto';
+  setTyping(true); stopAudio();
+
+  const historyForRequest = chatHistory.slice(-12);
+  postAnalyze({ text, category:'current condition', language:lang, history: historyForRequest })
+  .then(data => {
+    setTyping(false); msgCount++;
+    document.getElementById('msgCount').textContent = msgCount;
+    addMsg('bot', data.response);
+    chatHistory.push(
+      { role: 'user', content: text },
+      { role: 'assistant', content: data.response }
+    );
+    if (chatHistory.length > 24) chatHistory = chatHistory.slice(-24);
+    // Update side bubble too
+    document.getElementById('speechText').textContent = data.response;
+    bubble.classList.add('show');
+    // Play voice
+    playVoice(data, lang);
+  })
+  .catch(()=>{ setTyping(false); showToast('❌ Connection error.'); });
+}
+
+/* ── Mic ── */
+function toggleMic() {
+  const btn = document.getElementById('micBtn');
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SR) { showToast('⚠️ Speech recognition not supported here'); return; }
+  if (isRecording) { recognition.stop(); return; }
+  const lang = document.querySelector('input[name="clang"]:checked')?.value || 'en';
+  recognition = new SR();
+  recognition.lang = lang==='ml' ? 'ml-IN' : 'en-US';
+  recognition.interimResults = false;
+  recognition.onstart = () => { isRecording=true; btn.classList.add('recording'); btn.textContent='⏹️'; document.getElementById('chatStatus').textContent='🎙️ Listening…'; };
+  recognition.onresult = e => { const t=e.results[0][0].transcript; document.getElementById('chatInput').value=t; autoResize(document.getElementById('chatInput')); sendChat(); };
+  recognition.onend = () => { isRecording=false; btn.classList.remove('recording'); btn.textContent='🎙️'; document.getElementById('chatStatus').textContent='Ready to chat'; };
+  recognition.onerror = () => { isRecording=false; btn.classList.remove('recording'); btn.textContent='🎙️'; showToast('⚠️ Mic error or permission denied'); document.getElementById('chatStatus').textContent='Ready to chat'; };
+  recognition.start();
+}
+
+/* ── Init ── */
+window.speechSynthesis.onvoiceschanged = ()=>window.speechSynthesis.getVoices();
+document.getElementById('text').addEventListener('keydown', e=>{ if(e.key==='Enter'&&(e.ctrlKey||e.metaKey)) sendAnalyze(); });
+</script>
+</body>
+</html>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
