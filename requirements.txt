@@ -4,3 +4,4 @@ requests
 aiohttp
 python-dotenv
 gtts
+groq

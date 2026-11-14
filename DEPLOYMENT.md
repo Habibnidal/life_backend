@@ -1,4 +1,4 @@
-﻿# Deployment Guide (Vercel frontend + Railway backend)
+# Deployment Guide (Vercel frontend + Railway backend)
 
 ## 1) GitHub push
 
@@ -24,8 +24,8 @@ git push -u origin main
 3. In service settings, set start command:
    `uvicorn main:app --host 0.0.0.0 --port $PORT`
 4. Add environment variables:
-   - `HF_API_KEY`
-   - `HF_MODEL`
+   - `GROQ_API_KEY`
+   - `GROQ_MODEL` (e.g. `openai/gpt-oss-120b`)
    - `CORS_ALLOW_ORIGINS` = `https://<your-vercel-domain>.vercel.app`
    - `CORS_ALLOW_ORIGIN_REGEX` = `https://.*\.vercel\.app`
 5. Deploy and copy your backend URL, for example:

@@ -1001,19 +1001,27 @@ function addMsg(role, text) {
 
 function escHtml(s) { return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
 
+function normalizeBaseUrl(base) {
+  return String(base || '').trim().replace(/\/+$/, '');
+}
+
+function buildApiUrl(base, path) {
+  const cleanBase = normalizeBaseUrl(base);
+  const cleanPath = String(path || '').startsWith('/') ? path : `/${path}`;
+  return `${cleanBase}${cleanPath}`;
+}
+
 const sameOrigin = (window.location.origin && window.location.origin !== 'null')
-  ? window.location.origin
+  ? normalizeBaseUrl(window.location.origin)
   : null;
 
-const configuredApiBase = (window.VELORIA_CONFIG?.API_BASE || '').trim();
-const placeholderApiBase = 'https://web-production-1a44.up.railway.app/';
-const productionApiBase = configuredApiBase && configuredApiBase !== placeholderApiBase
-  ? configuredApiBase
-  : null;
+const configuredApiBase = normalizeBaseUrl(window.VELORIA_CONFIG?.API_BASE || '');
+const productionApiBase = configuredApiBase || null;
+const cachedApiBase = normalizeBaseUrl(localStorage.getItem('veloria_api_base'));
 
 const API_BASES = Array.from(new Set([
-  localStorage.getItem('veloria_api_base'),
   productionApiBase,
+  cachedApiBase,
   sameOrigin,
   'http://127.0.0.1:8000',
   'http://localhost:8000'
@@ -1036,7 +1044,7 @@ async function postApi(path, payload) {
   let lastErr = null;
   for (const base of API_BASES) {
     try {
-      const res = await fetch(`${base}${path}`, {
+      const res = await fetch(buildApiUrl(base, path), {
         method:'POST',
         headers:{'Content-Type':'application/json'},
         body: JSON.stringify(payload)
@@ -1049,7 +1057,7 @@ async function postApi(path, payload) {
         } catch (_) {}
         throw new Error(detail);
       }
-      localStorage.setItem('veloria_api_base', base);
+      localStorage.setItem('veloria_api_base', normalizeBaseUrl(base));
       return await res.json();
     } catch (err) {
       lastErr = err;

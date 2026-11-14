@@ -19,8 +19,10 @@ from gtts import gTTS
 # --------------------------------------------------
 load_dotenv()
 
-HF_API_KEY = os.getenv("HF_API_KEY")
-HF_MODEL = os.getenv("HF_MODEL")
+GROQ_API_KEY = os.getenv("GROQ_API_KEY") or os.getenv("HF_API_KEY")
+GROQ_MODEL = os.getenv("GROQ_MODEL", "openai/gpt-oss-120b").strip()
+if not GROQ_MODEL:
+    GROQ_MODEL = "openai/gpt-oss-120b"
 CORS_ALLOW_ORIGINS = [
     origin.strip()
     for origin in os.getenv("CORS_ALLOW_ORIGINS", "").split(",")
@@ -35,7 +37,7 @@ if not CORS_ALLOW_ORIGINS:
     ]
 CORS_ALLOW_ORIGIN_REGEX = os.getenv("CORS_ALLOW_ORIGIN_REGEX", r"https://.*\.vercel\.app")
 
-CHAT_API_URL = "https://router.huggingface.co/v1/chat/completions"
+GROQ_API_URL = "https://api.groq.com/openai/v1/chat/completions"
 
 # --------------------------------------------------
 # FastAPI app
@@ -96,20 +98,34 @@ def english_tts(text: str) -> str:
     return base64.b64encode(mp3_fp.read()).decode("utf-8")
 
 
-def _hf_chat(messages: List[dict], temperature: float, max_tokens: int) -> str:
+def _groq_chat(
+    messages: List[dict],
+    temperature: float,
+    max_tokens: int,
+    response_format: Optional[dict] = None
+) -> str:
+    if not GROQ_API_KEY:
+        raise HTTPException(
+            status_code=500,
+            detail="Missing GROQ_API_KEY in environment variables."
+        )
+
     headers = {
-        "Authorization": f"Bearer {HF_API_KEY}",
+        "Authorization": f"Bearer {GROQ_API_KEY}",
         "Content-Type": "application/json",
     }
     payload = {
-        "model": HF_MODEL,
+        "model": GROQ_MODEL,
         "messages": messages,
         "temperature": temperature,
         "max_tokens": max_tokens,
     }
+    if response_format:
+        payload["response_format"] = response_format
+
     try:
         r = requests.post(
-            CHAT_API_URL,
+            GROQ_API_URL,
             headers=headers,
             json=payload,
             timeout=60
@@ -118,9 +134,13 @@ def _hf_chat(messages: List[dict], temperature: float, max_tokens: int) -> str:
         data = r.json()
         return data["choices"][0]["message"]["content"].strip()
     except requests.RequestException as exc:
-        raise HTTPException(status_code=502, detail=f"Upstream API request failed: {exc}") from exc
+        raise HTTPException(status_code=502, detail=f"Groq API request failed: {exc}") from exc
     except (KeyError, TypeError, ValueError) as exc:
-        raise HTTPException(status_code=502, detail="Unexpected response format from upstream API.") from exc
+        raise HTTPException(status_code=502, detail="Unexpected response format from Groq API.") from exc
+
+
+# Backward compatibility alias
+_hf_chat = _groq_chat
 
 
 def _looks_cut_off(text: str) -> bool:
@@ -171,7 +191,7 @@ def _complete_reply_with_retries(
     for _ in range(max(0, retries)):
         if not _looks_cut_off(reply):
             break
-        continuation = _hf_chat(
+        continuation = _groq_chat(
             messages=[
                 *base_messages,
                 {"role": "assistant", "content": reply},
@@ -239,10 +259,10 @@ def _parse_routine_json(raw: str, language: str) -> dict:
 
 
 def generate_routine_plan(text: str, language: str) -> dict:
-    if not HF_API_KEY or not HF_MODEL:
+    if not GROQ_API_KEY:
         raise HTTPException(
             status_code=500,
-            detail="Missing HF_API_KEY or HF_MODEL in environment variables."
+            detail="Missing GROQ_API_KEY in environment variables."
         )
 
     if language == "ml":
@@ -294,13 +314,14 @@ Rules:
 - For each corrected card, set "corrected_from" to the original user time (example: "Breakfast: 4:00 PM").
 """
 
-    raw = _hf_chat(
+    raw = _groq_chat(
         messages=[
             {"role": "system", "content": system_prompt},
             {"role": "user", "content": text},
         ],
         temperature=0.35,
-        max_tokens=900
+        max_tokens=900,
+        response_format={"type": "json_object"}
     )
 
     try:
@@ -317,13 +338,14 @@ Return ONLY valid JSON matching this schema:
 }
 Do not include markdown fences or extra text.
 """
-        repaired_raw = _hf_chat(
+        repaired_raw = _groq_chat(
             messages=[
                 {"role": "system", "content": repair_prompt},
                 {"role": "user", "content": raw}
             ],
             temperature=0.1,
-            max_tokens=900
+            max_tokens=900,
+            response_format={"type": "json_object"}
         )
         try:
             return _parse_routine_json(repaired_raw, language)
@@ -342,13 +364,14 @@ Use this exact schema:
 }
 Ensure cards length is between 7 and 9.
 """
-            repaired_raw_2 = _hf_chat(
+            repaired_raw_2 = _groq_chat(
                 messages=[
                     {"role": "system", "content": second_repair_prompt},
                     {"role": "user", "content": repaired_raw}
                 ],
                 temperature=0.0,
-                max_tokens=900
+                max_tokens=900,
+                response_format={"type": "json_object"}
             )
             try:
                 return _parse_routine_json(repaired_raw_2, language)
@@ -357,7 +380,7 @@ Ensure cards length is between 7 and 9.
                 sample = sample[:160]
                 raise HTTPException(
                     status_code=502,
-                    detail=f"Hugging Face returned non-JSON routine output. Please retry. Sample: {sample}"
+                    detail=f"Groq returned non-JSON routine output. Please retry. Sample: {sample}"
                 ) from exc
 
 
@@ -368,10 +391,10 @@ def generate_weight_plan(
     diet_type: str,
     language: str
 ) -> dict:
-    if not HF_API_KEY or not HF_MODEL:
+    if not GROQ_API_KEY:
         raise HTTPException(
             status_code=500,
-            detail="Missing HF_API_KEY or HF_MODEL in environment variables."
+            detail="Missing GROQ_API_KEY in environment variables."
         )
 
     if age < 10 or age > 100:
@@ -447,25 +470,27 @@ Rules:
         "Generate a practical daily plan to move safely toward target weight."
     )
 
-    raw = _hf_chat(
+    raw = _groq_chat(
         messages=[
             {"role": "system", "content": system_prompt},
             {"role": "user", "content": user_payload},
         ],
         temperature=0.3,
-        max_tokens=950
+        max_tokens=950,
+        response_format={"type": "json_object"}
     )
 
     try:
         plan = _parse_routine_json(raw, language)
     except (json.JSONDecodeError, ValueError, TypeError):
-        repaired = _hf_chat(
+        repaired = _groq_chat(
             messages=[
                 {"role": "system", "content": "Return only valid JSON for the requested routine schema. No markdown."},
                 {"role": "user", "content": raw}
             ],
             temperature=0.0,
-            max_tokens=900
+            max_tokens=900,
+            response_format={"type": "json_object"}
         )
         plan = _parse_routine_json(repaired, language)
 
@@ -487,10 +512,10 @@ def generate_response(
     language: str,
     history: Optional[List[ChatMessage]] = None
 ) -> dict:
-    if not HF_API_KEY or not HF_MODEL:
+    if not GROQ_API_KEY:
         raise HTTPException(
             status_code=500,
-            detail="Missing HF_API_KEY or HF_MODEL in environment variables."
+            detail="Missing GROQ_API_KEY in environment variables."
         )
 
     # -----------------------------
@@ -563,7 +588,7 @@ Focus: {category}
     max_tokens = 300 if language == "ml" else 320
     max_words = 80 if language == "ml" else 120
 
-    reply = _hf_chat(messages=messages, temperature=temp, max_tokens=max_tokens)
+    reply = _groq_chat(messages=messages, temperature=temp, max_tokens=max_tokens)
     reply = _complete_reply_with_retries(messages, reply, language, retries=3)
 
     reply = _trim_to_word_limit(reply, max_words=max_words)
